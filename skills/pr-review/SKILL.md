@@ -41,11 +41,12 @@ Every plausible finding gets checked, and a real share will not survive. Four th
 
 Before describing what a change breaks:
 - Find the caller and read it. A field nothing reads cannot break anything.
+- For stateful findings, replay the smallest realistic example through the PR's callers in production order. Include the initial stored state and the event that changes it, such as delayed input, a rerun, or a state change between read and write. Use the real functions with an in-memory store or mocks when services are unavailable, and report what the dry run exercised.
 - Read back every line range you cite. Wrong line numbers make an author distrust the rest of the review.
 - Check CI, then check what green means. A suite can pass while never reaching the changed paths, and a test can assert the wrong value.
 - Trace missing values and explicit zero separately through selection, validation, and downstream callers. Write the exact field names and values in the example; `None` and `0` can produce different conditions and request states.
 - For bundled records, verify ingest order and the selection query. A stored value may never reach the consumer if another record wins. Any proposed fallback must account for stale evidence.
-- Distinguish a reproducible defect from a wording risk. Schema descriptions reaching an LLM do not prove a particular model output. Likewise, separate schema acceptance from a database failure actually reproduced; state the limits of isolated probes.
+- Trace configuration and input through their consumers before claiming a runtime effect. Distinguish what validation accepted from what later operations did. State the limits of isolated probes.
 
 When verification contradicts something you already said, correct it in one sentence and move on.
 
@@ -69,47 +70,35 @@ A confident wrong fix is worse than a clear question, and the author may know a 
 
 ## 5. Triage and Report
 
-**Long lists get skimmed. Short ranked lists get acted on.**
+Rank verified findings by impact. Give each finding a bold claim, a short explanation of what causes it and why it matters, a worked example, and a **Suggestion**. Use **Question** for a decision the author needs to clarify.
 
-Rank findings, raise what deserves attention now, and hold the rest in the summary with a one-line reason so any can be promoted.
+Base the review recommendation on merge impact. Recommend **Changes Requested** when a finding needs to be addressed before merge. If all findings can be addressed after merge, recommend **Approve** and identify those comments as non-blocking.
 
-Fair reasons to hold: it needs a pathological input, the affected field has no reader yet, it is performance with no wrong output, or the impact turned out smaller than first described.
+Include enough detail for the author to reproduce the example and check the result. Show the relevant starting state and inputs, what actually happened, and what should happen. Include intermediate steps when they explain the outcome. Use a table for sequential events or whenever it makes the example clearer. Use a short paragraph or bullets when those are easier to read.
 
-Each finding: claim, mechanism, worked example, consequence, and either a suggestion for a defect or a question for a design/domain decision.
+```markdown
+**Pagination skips the first item on page two.**
 
-Skip: "There might be an issue with how the boundary is calculated, you may want to double-check the bunker handling."
+- The second page starts at index 3 when the page size is 2.
+- An item disappears from the results.
 
-Use: "**Boundary ROB double-counts the pre-boundary bunker.** `total_drawdown` is full-leg consumption and `bdv` is also split pro-rata below, so the bunker is charged once and credited once. Depart 100, arrive 60, BDV 20, frac 0.5: the code gives 70 and splits 40/20; correct is 80 and 30/30. The total conserves either way, so nothing looks lost, but each year is off by a third."
+**Worked example**
 
-The written summary to the user can stay in prose. GitHub comments are lists, not paragraphs. Template:
+| Step | Input | Actual result | Expected result |
+| --- | --- | --- | --- |
+| Page 1 | [A, B, C, D], size 2 | [A, B] | [A, B] |
+| Page 2 | Same input and size | [D] | [C, D] |
 
-```
-**Claim in one bold sentence.**
+**Suggestion**
 
-- Mechanism.
-- Consequence.
-
-Worked example:
-- Concrete input.
-- What the code does.
-- What is correct / what breaks.
-
-Suggestion:
-- What to change for a verified defect.
-```
-
-For defects, call that last block **Suggestion**, not Direction or Fix. For design/domain decisions, replace it with:
-
-```
-Question:
-- Which outcome is intended, given the observed behavior and tradeoffs?
+- Start page two at index 2. Add a test that checks consecutive pages for missing items.
 ```
 
 ## 6. Post Only When Asked
 
-**Default output is a written summary. Never submit on the user's behalf.**
+Return a written summary by default. A request to draft or post findings authorizes a pending review. An explicit request to submit a review or request changes authorizes submitting with the requested GitHub disposition. Preserve any unrelated pending comments and confirm their inclusion before publishing them.
 
-When asked to post, put comments in their *pending* review so they read and submit them. Anchor on the *live* GitHub diff hunks (`gh api repos/.../pulls/<N>/files`), not a local ref that may lag.
+Before posting, check the PR head and the viewer's pending review. Anchor on the live GitHub diff hunks (`gh api repos/.../pulls/<N>/files`). Include the verified commit ID when creating the pending review.
 
 - No pending review yet: REST `POST /pulls/<N>/reviews` with `commit_id` and `comments`, omit `event`. That creates `PENDING`.
 - A pending review already exists: GitHub allows one per user per PR, and REST returns 422. Append with GraphQL `addPullRequestReviewThread` against its id.
@@ -117,6 +106,7 @@ When asked to post, put comments in their *pending* review so they read and subm
 - Edit a pending comment: GraphQL `updatePullRequestReviewComment`. REST `PATCH /pulls/comments/<id>` 404s on pending comments; they also do not appear in `GET /pulls/<N>/comments`.
 - Comments must anchor inside a diff hunk. Outside one they fail silently or degrade to file-level. Check hunk ranges before choosing anchors.
 - Keep internal priority labels out of comment bodies. Severity ranking is for the summary, not the author's inbox.
-- After posting or editing, read every affected comment back and compare its saved body and anchor with the intended result. Confirm the review remains `PENDING`; editing drafts does not authorize submitting the review.
+- Read every affected comment back and compare its body and anchor with the intended result. For draft requests, verify the review remains `PENDING`.
+- For an authorized submission, verify the saved comments and head before submitting the pending review through REST `POST /pulls/<N>/reviews/<review_id>/events` with the requested event, such as `REQUEST_CHANGES`. Read back the state and comment anchors after submission and return the review link. After an uncertain write, read the review state before retrying.
 
-Reviews and reports. Does not fix code, push, or submit.
+Scope covers review, reporting, and authorized GitHub review actions.
