@@ -23,7 +23,7 @@ A review is there to help the author ship a better change. It is not there to as
 
 **Read the intent before the diff. Read the PR without touching the tree.**
 
-- If given a ticket or spec link, read it first. The diff shows what the code does; only the spec says what it was meant to do.
+- If given a ticket or spec link, read it first, comments included. The diff shows what the code does; only the spec says what it was meant to do, and the comments often hold the approach the team agreed on.
 - Read the PR description and commit messages. Authors state tradeoffs there and sometimes admit what was deferred.
 - Fetch as a ref, not a checkout: `git fetch origin pull/<N>/head:pr-<N>`. Avoid `gh pr checkout`, which mutates a tree that may hold uncommitted work. Mention the ref afterwards so it can be deleted.
 - Look at source and tests separately. Put attention where the logic concentrates.
@@ -63,16 +63,24 @@ When verification contradicts something you already said, correct it in one sent
 
 ## 4. Look Past Correctness
 
-**Working code is the minimum. Also read the change as the person who has to maintain it.**
+**Working code is the minimum. Question the approach first, then read the change as the person who has to maintain it.**
+
+Before the lines, ask how you would have solved this yourself, starting from what you can verify: where the code runs, how much data it handles, and how the repo already does similar work. The approach in the ticket or the PR is a proposal, not a given. If another one is clearly better, say so even when the code as written is correct. Work that can outlast the request timeout belongs in a background job, however clean the in-request version is.
+
+Give the reason from the real limits, the options you weighed, and what switching costs the author now. A change of approach is expensive late, so raise it first and on its own, not buried under line comments.
+
+Then go through the rest:
 
 - **Does it need to exist?** Code for a case nobody asked for, an option with one caller, a dependency added for a few lines.
 - **Does it already exist?** A helper, constant, component or query in the repo that does the same job, or the same logic written twice in the diff. Code that only looks alike is not duplication.
 - **Is it in the right place?** The layer, module and file where neighbouring features keep the same kind of logic.
 - **Is it easy to read?** Names that say what the value is, one job per function, plain over clever, no dead branches, comments only where the code can't say it.
 - **Will it hold up?** Old data and old clients, a retry or double click, two requests at once, a query in a loop, a failure halfway through, and how it is deployed and rolled back.
+- **Does it fit where it runs?** The real limits of that place: the request timeout, the number of workers, memory, a queue shared with other jobs. Size the work with real data volumes, and say so when nobody has measured it.
+- **Who can reach it, and what does it keep?** Permissions that match the sibling endpoints, every query scoped to its owner, and how long anything it stores lives.
 - **Does it fit the system?** What else depends on this flow, here and in other services, and whether the change adds coupling that the next feature will pay for.
 - **Does it fit the business?** Whether the rule matches how the users really work, and what happens to the reports, emails, exports and calculations downstream. Check units, rounding, and blank against zero. Odd-looking code may be a business rule, so check its history before calling it wrong.
-- **Is the decision sound?** The tradeoff the author took: what the simpler option was, what this one costs later, and whether it can be undone.
+- **Are the smaller decisions sound?** The options the author had, what each costs, and whether the choice can be undone.
 
 These need the same proof as a bug. Name the existing function and its path, show both copies, or write the simpler version. A principle's name is not a finding: "this violates DRY" tells the author nothing, so say what it costs.
 
@@ -84,7 +92,7 @@ Judge the code against the repo's conventions, not your taste. If it matches its
 
 Some findings are bugs. Others are places where two behaviors are both defensible. For the second kind, use a **Question** block instead of **Suggestion**: ask which outcome is intended and explain the consequence of each. Do not disguise a preferred implementation as a domain question.
 
-The third kind works but could be better: most of what section 4 turns up. Offer it as a **Consider** block: what you would try, what it buys, and what it costs. It is feedback, not a verdict, and non-blocking unless it would hurt users or the next change. The author may have a reason you can't see, so ask when you don't see one. Raise the few that are worth their time and drop the rest.
+The third kind works but could be better: most of what section 4 turns up. Offer it as a **Consider** block: what you would try, what it buys, and what it costs. For a choice between approaches, list the options with the reason for and against each, as a design proposal would. It is feedback, not a verdict, and non-blocking unless it would hurt users or the next change. The author may have a reason you can't see, so ask when you don't see one. Raise the few that are worth their time and drop the rest.
 
 Write about the code, not the author: "this function reads the table twice", not "you forgot to cache it".
 
