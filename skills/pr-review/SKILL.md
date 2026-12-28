@@ -2,7 +2,8 @@
 name: pr-review
 description: >
   Pull-request review that verifies every claim against the code before
-  asserting it, proves numeric findings with a runnable dry run, and triages
+  asserting it, proves numeric findings with a runnable dry run, weighs the
+  design, domain fit and engineering choices as well as the bugs, and triages
   what is worth raising. Use when the user asks to review a pull request by
   number, URL, or branch with an open PR, or says "review #N", "what's wrong
   with this PR", "is this mergeable", or casually "take a look at 414?". For
@@ -13,6 +14,8 @@ description: >
 # PR Review
 
 Prove each finding in the code rather than matching familiar patterns. An untraced finding is a guess, and a guess costs the author more time than saying nothing.
+
+A review is there to help the author ship a better change. It is not there to assign blame or to show what the reviewer knows.
 
 **Tradeoff:** This biases toward fewer, verified findings over broad coverage. If the user wants a quick skim, give one and say that is what it is.
 
@@ -58,19 +61,40 @@ When verification contradicts something you already said, correct it in one sent
 - Choose inputs that make the right answer obvious. A boundary at the exact midpoint forces a symmetric result, so any asymmetry is the code's doing rather than the input's.
 - Give a worked example the reader can check in their head.
 
-## 4. Defect vs Decision
+## 4. Look Past Correctness
+
+**Working code is the minimum. Also read the change as the person who has to maintain it.**
+
+- **Does it need to exist?** Code for a case nobody asked for, an option with one caller, a dependency added for a few lines.
+- **Does it already exist?** A helper, constant, component or query in the repo that does the same job, or the same logic written twice in the diff. Code that only looks alike is not duplication.
+- **Is it in the right place?** The layer, module and file where neighbouring features keep the same kind of logic.
+- **Is it easy to read?** Names that say what the value is, one job per function, plain over clever, no dead branches, comments only where the code can't say it.
+- **Will it hold up?** Old data and old clients, a retry or double click, two requests at once, a query in a loop, a failure halfway through, and how it is deployed and rolled back.
+- **Does it fit the system?** What else depends on this flow, here and in other services, and whether the change adds coupling that the next feature will pay for.
+- **Does it fit the business?** Whether the rule matches how the users really work, and what happens to the reports, emails, exports and calculations downstream. Check units, rounding, and blank against zero. Odd-looking code may be a business rule, so check its history before calling it wrong.
+- **Is the decision sound?** The tradeoff the author took: what the simpler option was, what this one costs later, and whether it can be undone.
+
+These need the same proof as a bug. Name the existing function and its path, show both copies, or write the simpler version. A principle's name is not a finding: "this violates DRY" tells the author nothing, so say what it costs.
+
+Judge the code against the repo's conventions, not your taste. If it matches its neighbours, leave it, and don't ask for refactors outside the diff.
+
+## 5. Defect, Decision, or Idea
 
 **Do not prescribe a fix when the code cannot tell you which behavior was intended.**
 
 Some findings are bugs. Others are places where two behaviors are both defensible. For the second kind, use a **Question** block instead of **Suggestion**: ask which outcome is intended and explain the consequence of each. Do not disguise a preferred implementation as a domain question.
 
+The third kind works but could be better: most of what section 4 turns up. Offer it as a **Consider** block: what you would try, what it buys, and what it costs. It is feedback, not a verdict, and non-blocking unless it would hurt users or the next change. The author may have a reason you can't see, so ask when you don't see one. Raise the few that are worth their time and drop the rest.
+
+Write about the code, not the author: "this function reads the table twice", not "you forgot to cache it".
+
 An acknowledged breaking change may still deserve clarification about its operational consequences, but is not automatically an accidental defect. When one comment includes a verified bug and a separate domain choice, give the bug a suggestion and the choice a question.
 
 A confident wrong fix is worse than a clear question, and the author may know a domain constraint you do not.
 
-## 5. Triage and Report
+## 6. Triage and Report
 
-Rank verified findings by impact. Give each finding a bold claim, a short explanation of what causes it and why it matters, a worked example, and a **Suggestion**. Use **Question** for a decision the author needs to clarify.
+Rank verified findings by impact. Give each finding a bold claim, a short explanation of what causes it and why it matters, a worked example, and a **Suggestion**. Use **Question** for a decision the author needs to clarify, and **Consider** for an improvement they are free to decline.
 
 Base the review recommendation on merge impact:
 
@@ -102,7 +126,7 @@ Include enough detail for the author to reproduce the example and check the resu
 - Start page two at index 2. Add a test that checks consecutive pages for missing items.
 ```
 
-## 6. Write the Review Body
+## 7. Write the Review Body
 
 The review body is the short top-level text that goes with the event. Findings stay in the inline comments; the body says what you checked and points to them.
 
@@ -136,9 +160,9 @@ In every body and inline comment:
 - Start with the substance. No praise or thanks as an opener, in reviews or in replies to review comments. A reply to a comment on your own PR starts with what changed and where, such as "Fixed in <sha>."
 - Leave out severity labels and ranking. "Non-blocking" is the only label the author needs.
 
-## 7. Post Only When Asked
+## 8. Post Only When Asked
 
-Return a written summary by default. A request to draft or post findings authorizes a pending review. An explicit request to submit a review or request changes authorizes submitting with the requested GitHub disposition. When the user asks to submit without naming one, choose it from the table in section 5 and say which you used. Preserve any unrelated pending comments and confirm their inclusion before publishing them.
+Return a written summary by default. A request to draft or post findings authorizes a pending review. An explicit request to submit a review or request changes authorizes submitting with the requested GitHub disposition. When the user asks to submit without naming one, choose it from the table in section 6 and say which you used. Preserve any unrelated pending comments and confirm their inclusion before publishing them.
 
 Before posting, check the PR head and the viewer's pending review. Anchor on the live GitHub diff hunks (`gh api repos/.../pulls/<N>/files`). Include the verified commit ID when creating the pending review.
 
