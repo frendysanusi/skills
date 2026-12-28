@@ -72,7 +72,15 @@ A confident wrong fix is worse than a clear question, and the author may know a 
 
 Rank verified findings by impact. Give each finding a bold claim, a short explanation of what causes it and why it matters, a worked example, and a **Suggestion**. Use **Question** for a decision the author needs to clarify.
 
-Base the review recommendation on merge impact. Recommend **Changes Requested** when a finding needs to be addressed before merge. If all findings can be addressed after merge, recommend **Approve** and identify those comments as non-blocking.
+Base the review recommendation on merge impact:
+
+| Recommendation | When |
+| --- | --- |
+| **Request changes** | At least one verified finding has to be fixed before merge. A review that mixes a blocking bug with questions is still Request changes. |
+| **Comment** | Nothing is proven to block, but the author should answer or look at something before you can approve: a review with only questions, a finding whose impact depends on their answer, or a note after the branch moved. |
+| **Approve** | Nothing blocks the merge. Any finding left is marked non-blocking. |
+
+Mark a non-blocking finding in its bold claim line, as `**Claim.** (non-blocking)`, and say so when a follow-up PR is fine or when the problem is already on the base branch. A blocking finding gets no label.
 
 Include enough detail for the author to reproduce the example and check the result. Show the relevant starting state and inputs, what actually happened, and what should happen. Include intermediate steps when they explain the outcome. Use a table for sequential events or whenever it makes the example clearer. Use a short paragraph or bullets when those are easier to read.
 
@@ -94,9 +102,43 @@ Include enough detail for the author to reproduce the example and check the resu
 - Start page two at index 2. Add a test that checks consecutive pages for missing items.
 ```
 
-## 6. Post Only When Asked
+## 6. Write the Review Body
 
-Return a written summary by default. A request to draft or post findings authorizes a pending review. An explicit request to submit a review or request changes authorizes submitting with the requested GitHub disposition. Preserve any unrelated pending comments and confirm their inclusion before publishing them.
+The review body is the short top-level text that goes with the event. Findings stay in the inline comments; the body says what you checked and points to them.
+
+**Approve.** Say what you ran and what came back, with enough detail that the author can tell what the approval covers: the commands or flow, the data, the commit, the counts. Then, where they apply:
+
+- What you did not test, and any check still needed after merge.
+- The non-blocking comments, as a count that points inline ("One non-blocking comment inline.") or a line each when there is no good anchor.
+- A CI failure that also fails on the base branch, so it is not read as caused by this PR.
+
+Use a table for a sequence of steps and screenshots for a screen you opened. "LGTM" alone is enough for a small change you only read. Do not list checks you did not run to fill the body out.
+
+```markdown
+Checked merged with current main: audit is clean, and the type check, lint, unit tests and build pass. I couldn't run the browser tests locally, but CI shows 91 passed on this commit.
+
+One non-blocking comment inline.
+```
+
+**Request changes.** Name the blocker in a sentence or two and point to the inline comment for the detail. Then say what else checked out, so the author knows the rest was reviewed and holds.
+
+```markdown
+The HTML pages return 500 after the upgrade. Details are in the inline comment. The rest checked out: the suite passes locally (1028 passed), and the new test fails without the fix.
+```
+
+**Comment.** Say what works, point to the inline question or finding, and say what you did not check.
+
+**Re-review.** Say which earlier findings are fixed and on which commit you reran them, then anything new you checked this time. An empty body is fine when you only confirm the fix.
+
+In every body and inline comment:
+
+- State how each result was produced (ran it, read it, CI) and never present a read as a run.
+- Start with the substance. No praise or thanks as an opener, in reviews or in replies to review comments. A reply to a comment on your own PR starts with what changed and where, such as "Fixed in <sha>."
+- Leave out severity labels and ranking. "Non-blocking" is the only label the author needs.
+
+## 7. Post Only When Asked
+
+Return a written summary by default. A request to draft or post findings authorizes a pending review. An explicit request to submit a review or request changes authorizes submitting with the requested GitHub disposition. When the user asks to submit without naming one, choose it from the table in section 5 and say which you used. Preserve any unrelated pending comments and confirm their inclusion before publishing them.
 
 Before posting, check the PR head and the viewer's pending review. Anchor on the live GitHub diff hunks (`gh api repos/.../pulls/<N>/files`). Include the verified commit ID when creating the pending review.
 
@@ -105,7 +147,7 @@ Before posting, check the PR head and the viewer's pending review. Anchor on the
 - Read pending drafts: list reviews to find the user's `PENDING` review, then query its `comments` through GraphQL, including bodies, paths, lines, and pagination. Verify drafts against the current PR head before editing.
 - Edit a pending comment: GraphQL `updatePullRequestReviewComment`. REST `PATCH /pulls/comments/<id>` 404s on pending comments; they also do not appear in `GET /pulls/<N>/comments`.
 - Comments must anchor inside a diff hunk. Outside one they fail silently or degrade to file-level. Check hunk ranges before choosing anchors.
-- Keep internal priority labels out of comment bodies. Severity ranking is for the summary, not the author's inbox.
+- Keep internal priority labels out of comment bodies. Severity ranking is for your summary to the user, not the author's inbox.
 - Read every affected comment back and compare its body and anchor with the intended result. For draft requests, verify the review remains `PENDING`.
 - For an authorized submission, verify the saved comments and head before submitting the pending review through REST `POST /pulls/<N>/reviews/<review_id>/events` with the requested event, such as `REQUEST_CHANGES`. Read back the state and comment anchors after submission and return the review link. After an uncertain write, read the review state before retrying.
 
